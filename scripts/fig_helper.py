@@ -530,7 +530,7 @@ exit 2
     raise RuntimeError(f"保存剪贴板图片失败: {res.stdout} {res.stderr}")
 
 
-def save_clipboard_image(fig_dir: Path, slug: str) -> Path:
+def capture_clipboard_image(fig_dir: Path, slug: str) -> Path:
     if sys.platform == "win32":
         return save_clipboard_image_windows(fig_dir, slug)
     png_target = fig_dir / f"{slug}.png"
@@ -549,6 +549,41 @@ def save_clipboard_image(fig_dir: Path, slug: str) -> Path:
             png_target.write_bytes(res.stdout)
             return png_target
     raise RuntimeError("当前系统未检测到可用的剪贴板图片读取工具或剪贴板无图片。")
+
+
+def save_clipboard_image(fig_dir: Path, slug: str) -> Path:
+    with tempfile.TemporaryDirectory(prefix="castel-paste-") as staging:
+        captured = capture_clipboard_image(Path(staging), "clipboard")
+        index = 1
+        while True:
+            stem = slug if index == 1 else f"{slug}-{index}"
+            index += 1
+            # Reserve the stem across extensions so the filename and label stay in sync.
+            reservation = fig_dir / f".{stem}.paste-lock"
+            try:
+                reservation.mkdir()
+            except FileExistsError:
+                continue
+
+            try:
+                if any(path.stem.casefold() == stem.casefold() for path in fig_dir.iterdir()):
+                    continue
+
+                target = fig_dir / f"{stem}{captured.suffix}"
+                with captured.open("rb") as source:
+                    try:
+                        output = target.open("xb")
+                    except FileExistsError:
+                        continue
+                    try:
+                        with output:
+                            shutil.copyfileobj(source, output)
+                    except BaseException:
+                        target.unlink(missing_ok=True)
+                        raise
+                return target
+            finally:
+                reservation.rmdir()
 
 
 # ============================================================
@@ -722,13 +757,13 @@ def cmd_paste(args: argparse.Namespace) -> int:
 
     try:
         saved = save_clipboard_image(fig_dir, slug)
-    except RuntimeError as exc:
+    except (RuntimeError, OSError) as exc:
         print(f"[错误] {exc}", file=sys.stderr)
         return 2
 
     rel_path = compute_rel_path(saved, src_path)
-    caption = args.caption or slug
-    snippet = format_incfig(rel_path, caption, slug, width=args.width)
+    caption = args.caption or saved.stem
+    snippet = format_incfig(rel_path, caption, saved.stem, width=args.width)
     if args.copy_snippet:
         copy_text_to_clipboard(snippet)
     if not args.snippet_only:

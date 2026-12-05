@@ -995,20 +995,15 @@ function activate(context) {
     const caption = !isCommentOrCode && rawTitle ? rawTitle : "";
 
     const args = [helper, "paste", "--source-file", docFs, "--snippet-only"];
-    let slug = "";
     if (caption) {
-      args.push("--caption", caption);
-      slug = makeSlugFromCaption(caption);
-      args.push("--name", slug);
+      args.push("--caption", caption, "--name", makeSlugFromCaption(caption));
     }
 
     try {
-      const snippetLine = await runFigHelperAsync(args);
-      const m = snippetLine.match(/image\("([^"]+)"[\s\S]*<fig:([^>]+)>/);
-      const relPath = m ? m[1] : `figures/${slug || "fig"}.png`;
-      const finalSlug = m ? m[2] : (slug || "fig");
-      const finalCap = caption || finalSlug;
-      const inserted = `#incfig(image("${relPath}", width: 78%), caption: [${finalCap}]) <fig:${finalSlug}>`;
+      const inserted = await runFigHelperAsync(args);
+      if (!inserted.startsWith("#incfig(")) {
+        throw new Error("插图脚本未返回 Typst 插图片段。");
+      }
 
       await editor.edit((eb) => {
         if (caption) {

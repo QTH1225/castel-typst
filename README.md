@@ -30,6 +30,7 @@ powershell -ExecutionPolicy Bypass -File scripts\install_vscode.ps1
 > **激活步骤**：脚本跑完后，在 VS Code 按 **`Ctrl+Shift+P`** → 执行 **`Developer: Reload Window`**，打开 `test/snippet-playground.typ` 按 **`Alt+P`** 开启右侧实时预览即可体验。
 >
 > **一键卸载回滚**：`powershell -ExecutionPolicy Bypass -File scripts\install_vscode.ps1 -Uninstall`
+> 卸载只撤销仍与安装记录一致的条目，保留后来新增或修改的设置、快捷键和片段。旧版安装缺少逐项记录时，卸载会移除本地扩展并保留这些文件及其备份。
 
 ---
 

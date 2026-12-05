@@ -11,12 +11,19 @@ test_workflow.py — castel-typst 端到端自动化验证脚本
 
 from __future__ import annotations
 
+import importlib.util
+import io
 import json
+import os
 import re
 import shutil
 import subprocess
 import sys
+import tempfile
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import redirect_stdout
 from pathlib import Path
+from unittest.mock import patch
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 TEST_DIR = REPO_ROOT / "test"
@@ -24,7 +31,9 @@ OUT_DIR = TEST_DIR / "output"
 SCRIPTS_DIR = REPO_ROOT / "scripts"
 
 
-def run_cmd(cmd: list[str], cwd: Path = REPO_ROOT) -> subprocess.CompletedProcess[str]:
+def run_cmd(
+    cmd: list[str], cwd: Path = REPO_ROOT, env: dict[str, str] | None = None
+) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         cmd,
         cwd=str(cwd),
@@ -32,6 +41,7 @@ def run_cmd(cmd: list[str], cwd: Path = REPO_ROOT) -> subprocess.CompletedProces
         text=True,
         encoding="utf-8",
         errors="replace",
+        env=env,
     )
 
 
@@ -266,12 +276,132 @@ def test_editor_configs() -> str:
     return f"json={len(json_files)}, hsnips={hsnips_note}, ime={ime_note}, lua={lua_check_note}"
 
 
+def test_clipboard_paste_preserves_files() -> str:
+    spec = importlib.util.spec_from_file_location("fig_helper", SCRIPTS_DIR / "fig_helper.py")
+    assert spec is not None and spec.loader is not None
+    fig_helper = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(fig_helper)
+
+    def capture(directory: Path, slug: str) -> Path:
+        path = directory / f"{slug}{next(extensions)}"
+        path.write_bytes(next(images))
+        return path
+
+    with tempfile.TemporaryDirectory() as directory:
+        note = Path(directory) / "note.typ"
+        figures = note.parent / "figures"
+        figures.mkdir()
+        existing = figures / "Graph.svg"
+        existing.write_bytes(b"original SVG")
+        args = fig_helper.build_parser().parse_args([
+            "paste", "--source-file", str(note), "--name", "graph", "--caption", "同名图题", "--snippet-only",
+        ])
+        extensions = iter((".png", ".png", ".jpg"))
+        images = iter((b"first screenshot", b"second screenshot", b"copied JPG"))
+        with patch.object(fig_helper, "capture_clipboard_image", capture):
+            for filename, content in (
+                ("graph-2.png", b"first screenshot"),
+                ("graph-3.png", b"second screenshot"),
+                ("graph-4.jpg", b"copied JPG"),
+            ):
+                with redirect_stdout(io.StringIO()) as stdout:
+                    assert fig_helper.cmd_paste(args) == 0
+                path = figures / filename
+                assert stdout.getvalue().strip() == (
+                    f'#incfig(image("figures/{filename}", width: 78%), caption: [同名图题]) <fig:{path.stem}>'
+                )
+                assert path.read_bytes() == content
+        assert existing.read_bytes() == b"original SVG"
+        assert (figures / "graph-2.png").read_bytes() == b"first screenshot"
+
+        extensions = iter((".png", ".jpg"))
+        images = iter((b"concurrent screenshot A", b"concurrent screenshot B"))
+        with patch.object(fig_helper, "capture_clipboard_image", capture):
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                pasted = list(pool.map(lambda slug: fig_helper.save_clipboard_image(figures, slug), ["graph"] * 2))
+        assert {path.stem for path in pasted} == {"graph-5", "graph-6"}
+        assert {path.read_bytes() for path in pasted} == {b"concurrent screenshot A", b"concurrent screenshot B"}
+        assert not list(figures.glob("*.paste-lock"))
+    return "同名、不同扩展名与并发插入均保留原图和独立标签"
+
+
+def test_vscode_uninstall_preserves_user_config() -> str:
+    powershell = shutil.which("powershell") or shutil.which("pwsh")
+    if not powershell:
+        return "跳过（未安装 PowerShell）"
+
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        appdata = root / "appdata"
+        profile = appdata / "Code" / "User"
+        snippets = profile / "hsnips" / "typst.hsnips"
+        snippets.parent.mkdir(parents=True)
+        settings = profile / "settings.json"
+        settings.write_text(
+            '{\n  "tinymist.exportPdf": "never", // 已有配置\n'
+            '  "test.example": "https://example.org/,}", /* 保留注释 } */\n}\n// 文件结尾 }\n',
+            encoding="utf-8",
+        )
+        bindings = profile / "keybindings.json"
+        bindings.write_text('[\n  {"key":"f8","command":"user.before"} // 已有快捷键\n]\n', encoding="utf-8")
+        original_snippets = b"original snippets\r\n"
+        snippets.write_bytes(original_snippets)
+        env = dict(os.environ, USERPROFILE=str(root), APPDATA=str(appdata))
+        command = [
+            powershell, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File",
+            str(SCRIPTS_DIR / "install_vscode.ps1"), "-SkipMarketplace",
+        ]
+
+        def install(*options: str) -> None:
+            result = run_cmd(command + list(options), env=env)
+            assert result.returncode == 0, result.stdout + result.stderr
+
+        install()
+        installed_settings = settings.read_text(encoding="utf-8")
+        installed_bindings = bindings.read_text(encoding="utf-8")
+        install()
+        assert settings.read_text(encoding="utf-8") == installed_settings
+        assert bindings.read_text(encoding="utf-8") == installed_bindings
+
+        settings.write_text(installed_settings.replace("{", '{\n  "user.after": true,', 1).replace(
+            '"tinymist.formatterMode": "typstyle"', '"tinymist.formatterMode": "user-choice"',
+        ).replace('"[typst]": {', '"[typst]": {/* 我的注释 */'), encoding="utf-8")
+        preview = '{"key":"alt+p","command":"typst-preview.preview","when":"editorTextFocus && editorLangId == typst"}'
+        assert preview in installed_bindings
+        bindings.write_text(installed_bindings.replace("[", '[\n  {"key":"f9","command":"user.after"},', 1).replace(
+            preview, preview.replace("editorTextFocus", "editorTextFocus && userContext"),
+        ), encoding="utf-8")
+        install("-Uninstall")
+        after_settings = settings.read_text(encoding="utf-8")
+        after_bindings = bindings.read_text(encoding="utf-8")
+        assert all(text in after_settings for text in (
+            '"tinymist.exportPdf": "never"', '"user.after": true', '"tinymist.formatterMode": "user-choice"',
+            "/* 我的注释 */", "// 文件结尾 }", '"https://example.org/,}"',
+        ))
+        assert '"castelSmartIme.repoRoot"' not in after_settings
+        assert all(text in after_bindings for text in ("user.before", "user.after", "userContext", "// 已有快捷键"))
+        assert "castelSmartIme.smartMath" not in after_bindings
+        assert snippets.read_bytes() == original_snippets
+
+        install()
+        snippets.write_bytes(b"user edited snippets")
+        install("-Uninstall")
+        install("-Uninstall")
+        assert settings.read_text(encoding="utf-8").split() == after_settings.split()
+        assert bindings.read_text(encoding="utf-8").split() == after_bindings.split()
+        assert snippets.read_bytes() == b"user edited snippets"
+        assert not list((root / ".vscode" / "extensions").glob("castel-typst.typst-smart-ime-*"))
+    return "重复安装、定向卸载、旧备份与用户后续修改"
+
+
 def main() -> int:
     tests = [
         ("1. 双讲中文示例课程编译 (all & recent)", test_demo_course_compile),
         ("2. Snippet 练习场编译", test_snippet_playground_compile),
         ("3. CLI 建课/加讲/插图/编译全流程", test_cli_end_to_end),
         ("4. 编辑器配置文件语法校验 (JSON/hsnips/Lua)", test_editor_configs),
+        ("5. 同名截图不覆盖", test_clipboard_paste_preserves_files),
+        ("6. VS Code 安装和卸载保留用户配置", test_vscode_uninstall_preserves_user_config),
     ]
 
     print("=== castel-typst 自动化测试套件 ===")
