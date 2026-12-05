@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
-import json
 import re
 import shutil
 import subprocess
@@ -161,8 +160,6 @@ def _run_typst(subcommand: str, args: argparse.Namespace) -> int:
         cmd.extend(["--input", "mode=recent", "--input", f"recent={args.recent}"])
     else:
         cmd.extend(["--input", "mode=all"])
-    if getattr(args, "final", False):
-        cmd.extend(["--input", "draft=false"])
     cmd.extend([str(master_path), str(output_path)])
 
     print("[执行]", " ".join(cmd))
@@ -176,197 +173,6 @@ def cmd_build(args: argparse.Namespace) -> int:
 
 def cmd_watch(args: argparse.Namespace) -> int:
     return _run_typst("watch", args)
-
-
-def _extract_balanced(text: str, start_idx: int, open_ch: str, close_ch: str) -> tuple[str, int]:
-    """从 start_idx（指向 open_ch）提取配对括号内的原文及闭合后索引。"""
-    if start_idx >= len(text) or text[start_idx] != open_ch:
-        return "", start_idx
-    depth = 0
-    in_str = False
-    i = start_idx
-    while i < len(text):
-        ch = text[i]
-        if ch == "\\":
-            i += 2
-            continue
-        if in_str:
-            if ch == '"':
-                in_str = False
-            i += 1
-            continue
-        if ch == '"':
-            in_str = True
-            i += 1
-            continue
-        if ch == open_ch:
-            depth += 1
-        elif ch == close_ch:
-            depth -= 1
-            if depth == 0:
-                return text[start_idx + 1 : i], i + 1
-        i += 1
-    return text[start_idx + 1 :], len(text)
-
-
-def scan_course_review(course_dir: Path) -> dict[str, object]:
-    """扫描课程讲义中所有未解决的 #doubt、#proof-todo 与未配对解答的 #exercise。"""
-    files = list_lecture_files(course_dir)
-    if not files and course_dir.is_file():
-        files = [course_dir]
-        course_dir = course_dir.parent
-
-    doubts: list[dict[str, object]] = []
-    proof_todos: list[dict[str, object]] = []
-    exercises: list[dict[str, object]] = []
-    solved_labels: set[str] = set()
-
-    call_re = re.compile(r"#(doubt|proof-todo|exercise|solution)\b")
-
-    for fp in files:
-        text = fp.read_text(encoding="utf-8", errors="replace")
-        rel = fp.relative_to(course_dir).as_posix() if fp.is_relative_to(course_dir) else fp.name
-
-        for m in call_re.finditer(text):
-            kind = m.group(1)
-            line_no = text.count("\n", 0, m.start()) + 1
-            # 跳过行注释内的示例
-            line_start = text.rfind("\n", 0, m.start()) + 1
-            if text[line_start : m.start()].lstrip().startswith("//"):
-                continue
-
-            pos = m.end()
-            args_str = ""
-            if pos < len(text) and text[pos] == "(":
-                args_str, pos = _extract_balanced(text, pos, "(", ")")
-            while pos < len(text) and text[pos] in " \t":
-                pos += 1
-            body_str = ""
-            if pos < len(text) and text[pos] == "[":
-                body_str, pos = _extract_balanced(text, pos, "[", "]")
-
-            snippet = re.sub(r"\s+", " ", body_str).strip()
-            if len(snippet) > 90:
-                snippet = snippet[:87] + "..."
-
-            if kind == "solution":
-                ex_m = re.search(r'\bex\s*:\s*(?:<([^>]+)>|"([^"]+)")', args_str)
-                if ex_m:
-                    solved_labels.add((ex_m.group(1) or ex_m.group(2)).strip())
-                continue
-
-            if kind in ("doubt", "proof-todo"):
-                if re.search(r"\bresolved\s*:\s*true\b", args_str):
-                    continue
-                topic_m = re.search(r'\btopic\s*:\s*"([^"]+)"', args_str)
-                entry = {
-                    "kind": kind,
-                    "file": rel,
-                    "path": str(fp),
-                    "line": line_no,
-                    "topic": topic_m.group(1) if topic_m else "",
-                    "summary": snippet,
-                }
-                if kind == "doubt":
-                    doubts.append(entry)
-                else:
-                    proof_todos.append(entry)
-            elif kind == "exercise":
-                tail = text[pos : pos + 64]
-                lbl_m = re.match(r"\s*<([^>]+)>", tail)
-                if not lbl_m:
-                    continue
-                title_m = re.search(r'\btitle\s*:\s*"([^"]+)"', args_str)
-                exercises.append({
-                    "kind": "exercise",
-                    "label": lbl_m.group(1).strip(),
-                    "title": title_m.group(1) if title_m else "",
-                    "file": rel,
-                    "path": str(fp),
-                    "line": line_no,
-                    "summary": snippet,
-                })
-
-    unsolved = [ex for ex in exercises if ex["label"] not in solved_labels]
-    return {
-        "course_dir": str(course_dir),
-        "doubts": doubts,
-        "proof_todos": proof_todos,
-        "unsolved_exercises": unsolved,
-        "solved_count": len(exercises) - len(unsolved),
-        "total_exercises": len(exercises),
-    }
-
-
-def cmd_review(args: argparse.Namespace) -> int:
-    course_dir = Path(args.course_dir)
-    if not course_dir.is_absolute():
-        course_dir = (Path.cwd() / course_dir).resolve()
-    if not course_dir.exists():
-        print(f"[错误] 路径不存在: {course_dir}", file=sys.stderr)
-        return 1
-
-    report = scan_course_review(course_dir)
-    if args.json:
-        print(json.dumps(report, ensure_ascii=False, indent=2))
-    else:
-        doubts = report["doubts"]
-        todos = report["proof_todos"]
-        unsolved = report["unsolved_exercises"]
-        print(f"=== 课后整理清单: {course_dir.name} ===")
-        print(
-            f"统计：存疑 {len(doubts)} 条 | 证明待补 {len(todos)} 条 | "
-            f"未解标记习题 {len(unsolved)}/{report['total_exercises']} 道"
-        )
-        if doubts:
-            print("\n[存疑 / 没听懂]")
-            for it in doubts:
-                topic = f"（{it['topic']}）" if it["topic"] else ""
-                print(f"  - {it['file']}:{it['line']} {topic}{it['summary']}")
-        if todos:
-            print("\n[证明与推导待补]")
-            for it in todos:
-                topic = f"（{it['topic']}）" if it["topic"] else ""
-                print(f"  - {it['file']}:{it['line']} {topic}{it['summary']}")
-        if unsolved:
-            print("\n[未配对解答的习题]")
-            for it in unsolved:
-                title = f"（{it['title']}）" if it["title"] else ""
-                print(f"  - {it['file']}:{it['line']} <{it['label']}>{title} {it['summary']}")
-        if not doubts and not todos and not unsolved:
-            print("\n全部课堂存疑、待补证明与标记习题均已清空！")
-
-    if args.export:
-        out = Path(args.export)
-        if not out.is_absolute():
-            out = (Path.cwd() / out).resolve()
-        md_lines = [f"# {course_dir.name} 课后待补清单", ""]
-        md_lines.append("## 课堂存疑")
-        if report["doubts"]:
-            for it in report["doubts"]:
-                topic = f"**{it['topic']}**：" if it["topic"] else ""
-                md_lines.append(f"- [ ] `{it['file']}:{it['line']}` {topic}{it['summary']}")
-        else:
-            md_lines.append("- （无）")
-        md_lines.extend(["", "## 证明待补"])
-        if report["proof_todos"]:
-            for it in report["proof_todos"]:
-                topic = f"**{it['topic']}**：" if it["topic"] else ""
-                md_lines.append(f"- [ ] `{it['file']}:{it['line']}` {topic}{it['summary']}")
-        else:
-            md_lines.append("- （无）")
-        md_lines.extend(["", "## 未配对解答的习题"])
-        if report["unsolved_exercises"]:
-            for it in report["unsolved_exercises"]:
-                title = f"（{it['title']}）" if it["title"] else ""
-                md_lines.append(f"- [ ] `{it['file']}:{it['line']}` `<{it['label']}>`{title} {it['summary']}")
-        else:
-            md_lines.append("- （无）")
-        out.parent.mkdir(parents=True, exist_ok=True)
-        out.write_text("\n".join(md_lines) + "\n", encoding="utf-8")
-        print(f"\n[完成] 已导出 Markdown 复盘清单: {out}")
-
-    return 0
 
 
 def cmd_list(args: argparse.Namespace) -> int:
@@ -417,25 +223,17 @@ def build_parser() -> argparse.ArgumentParser:
     p_sync.add_argument("course_dir", help="课程目录路径")
     p_sync.set_defaults(func=cmd_sync_master)
 
-    p_build = sub.add_parser("build", help="编译课程 PDF（支持全量、最近 N 讲或终稿去草稿模式）")
+    p_build = sub.add_parser("build", help="编译课程 PDF（支持全量或最近 N 讲模式）")
     p_build.add_argument("course_dir", help="课程目录路径")
     p_build.add_argument("--recent", type=int, default=None, help="仅编译最近 N 讲")
-    p_build.add_argument("--final", action="store_true", help="导出终稿：隐藏 #doubt / #proof-todo 与汇总页")
     p_build.add_argument("-o", "--output", default="", help="输出 PDF 路径")
     p_build.set_defaults(func=cmd_build)
 
     p_watch = sub.add_parser("watch", help="开启 Typst 实时监听编译")
     p_watch.add_argument("course_dir", help="课程目录路径")
     p_watch.add_argument("--recent", type=int, default=None, help="仅实时编译最近 N 讲")
-    p_watch.add_argument("--final", action="store_true", help="终稿预览模式（隐藏草稿标记）")
     p_watch.add_argument("-o", "--output", default="", help="输出 PDF 路径")
     p_watch.set_defaults(func=cmd_watch)
-
-    p_review = sub.add_parser("review", help="扫描并汇总全课程未处理的 #doubt、#proof-todo 与未解习题")
-    p_review.add_argument("course_dir", help="课程目录或单个 .typ 文件路径")
-    p_review.add_argument("--json", action="store_true", help="以 JSON 格式输出（供编辑器集成）")
-    p_review.add_argument("--export", default="", help="可选：导出 Markdown 课后待补清单路径")
-    p_review.set_defaults(func=cmd_review)
 
     p_list = sub.add_parser("list", help="列出指定目录下的全部课程")
     p_list.add_argument("--base-dir", default="courses", help="课程根目录（默认 courses/）")

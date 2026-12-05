@@ -43,7 +43,7 @@
     ]
     #v(0.55em)
     #let meta-items = ()
-    #if author != none { meta-items.push([笔记整理：#author]) }
+    #if author != none { meta-items.push([作者：#author]) }
     #if instructor != none { meta-items.push([授课教师：#instructor]) }
     #if semester != none { meta-items.push([学期：#semester]) }
     #if meta-items.len() > 0 [
@@ -151,10 +151,14 @@
     fill: rgb("#111827"),
   )
 
-  // 数学字体与编号
+  // 数学字体与编号（支持 @eq:xxx 渲染为中文“式 (1)”）
   show math.equation: set text(font: math-fonts)
-  set math.equation(numbering: "(1)")
+  set math.equation(numbering: "(1)", supplement: [式])
   show math.equation.where(block: true): set block(spacing: 0.9em)
+
+  // 文献引用默认样式（论文写作只需文末一行 `#bibliography("refs.bib")` 即得国标 GB/T 7714 格式）
+  set bibliography(title: [参考文献], style: "gb-7714-2015-numeric")
+  show bibliography: set par(first-line-indent: 0pt)
 
   // 段落排版：Typst 0.13 原生中文全段首行缩进
   set par(

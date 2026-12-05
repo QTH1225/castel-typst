@@ -35,11 +35,11 @@
     R(theta) = mat(delim: "(", cos theta, -sin theta; sin theta, cos theta).
   $
   对于任意向量 $u, v in RR^2$，易验证该变换保持欧氏内积 $inner(R(theta) u, R(theta) v) = inner(u, v)$ 与范数 $norm(R(theta) u) = norm(u)$，并满足
-  $ integral_0^(2 pi) norm(R(theta) u)^2 dd theta = 2 pi norm(u)^2. $
+  $ integral_0^(2 pi) norm(R(theta) u)^2 dd theta = 2 pi norm(u)^2. $ <eq:rot-norm>
 ]
 
 #solution[
-  直接计算 $R(theta)^top R(theta) = I_2$，可知 $R(theta)$ 为正交矩阵，故保内积与保范数性质成立；同时由重要极限 $lim_(x -> 0) (sin x) / x = 1$ 可知 $g$ 在 $RR$ 上处处连续。
+  直接计算 $R(theta)^top R(theta) = I_2$，可知 $R(theta)$ 为正交矩阵，故保内积、保范数及 @eq:rot-norm 均成立；同时由重要极限 $lim_(x -> 0) (sin x) / x = 1$ 可知 $g$ 在 $RR$ 上处处连续。相关经典论述可参见 @rudin1976 与 @stein2005。
 ]
 
 == 常用实数完备性等价命题速查
@@ -57,28 +57,4 @@
   supplement: [表],
 ) <tab:completeness>
 
-通过 @tab:completeness 可以快速梳理本章各核心定理之间的逻辑关联。
-
-== 课堂留白、习题与课后复盘示例
-
-#doubt(topic: "Heine-Borel 与一致连续")[
-  课堂上从开覆盖过渡到 Lebesgue 数的一步跳得较快，课后需要补写完整细节。
-]
-
-#proof-todo(topic: "Weierstrass 最值定理")[
-  利用 @prop:weierstrass 的有界性，结合 #cref(<thm:supremum>, fallback: "确界原理") 补全取到最大值的反证法。
-]
-
-#exercise(title: "正交变换保持距离")[
-  证明对任意 $u, v in RR^2$，二维旋转矩阵 $R(theta)$ 满足 $norm(R(theta) u - R(theta) v) = norm(u - v)$。
-] <ex:2.1>
-
-#solution(ex: <ex:2.1>)[
-  由线性性与正交性 $R(theta)^top R(theta) = I_2$，有
-  $ norm(R(theta)(u - v))^2 = (u - v)^top R(theta)^top R(theta)(u - v) = norm(u - v)^2, $
-  开方即得证。
-]
-
-#exercise(title: "闭区间一致连续性")[
-  利用有限覆盖定理证明：若 $f in C([a, b])$，则 $f$ 在 $[a, b]$ 上一致连续。
-] <ex:2.2>
+通过 @tab:completeness、@fig:eps-delta、@eq:rot-norm 以及文末参考文献 @rudin1976，即可演示完整的中文定理、图表、编号公式与国标文献交叉引用效果。

@@ -1,8 +1,8 @@
 {
   "name": "typst-smart-ime",
   "displayName": "Castel Typst Workflow & Smart IME",
-  "description": "面向中文用户的 Typst 数学课堂速记与课后复盘原生扩展：Typst 三模态（正文/数学/代码）智能输入法防抖切换、智能 Ctrl+m、Obsidian 风格 Smart Tab Tabout、Alt+D/I/U 极速画图插图、Alt+R 课后待补一键跳转。",
-  "version": "0.5.0",
+  "description": "面向中文笔记与论文写作的 Typst VS Code 原生扩展：Typst 三模态（正文/数学/代码与@引用）防误切输入法、智能 Ctrl+m、Obsidian 风格 Smart Tab Tabout、Alt+D 一键 Inkscape 画图、Alt+I 截图插图、Alt+U 二次改图。",
+  "version": "0.5.1",
   "publisher": "castel-typst",
   "license": "MIT",
   "engines": {
@@ -37,19 +37,15 @@
       },
       {
         "command": "castelSmartIme.pasteFigure",
-        "title": "Castel Typst: 一键插入 PixPin/剪贴板截图 (Alt+I)"
+        "title": "Castel Typst: 一键插入剪贴板/PixPin 截图 (Alt+I)"
       },
       {
         "command": "castelSmartIme.editFigure",
-        "title": "Castel Typst: 在 Inkscape 中编辑已有矢量图 (Alt+U)"
+        "title": "Castel Typst: 在 Inkscape 中二次编辑已有矢量图 (Alt+U)"
       },
       {
         "command": "castelSmartIme.smartTab",
         "title": "Castel Typst: 智能 Tab 跳出公式/括号/选中图题 (Tabout)"
-      },
-      {
-        "command": "castelSmartIme.reviewItems",
-        "title": "Castel Typst: 课后待补清单快速跳转 (Alt+R)"
       }
     ],
     "configuration": {

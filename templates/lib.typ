@@ -19,4 +19,3 @@
 )
 #import "math-macros.typ": *
 #import "figures.typ": incfig, side-by-side
-#import "review.typ": doubt, proof-todo, review-summary, is-draft-mode

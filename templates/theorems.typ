@@ -147,32 +147,17 @@
   }
 }
 
-/// 解答环境（支持通过 `ex: <ex:2.1>` 或 `ex: "ex:2.1"` 关联对应习题，自动从待解清单中销号）
-#let solution(title: none, ex: none, body) = block(
+/// 解答环境
+#let solution(title: none, body) = block(
   width: 100%,
   breakable: true,
   above: 0.55em,
   below: 0.9em,
   inset: (left: 0.2em),
   {
-    let ex-key = if ex == none {
-      none
-    } else if type(ex) == label {
-      str(ex)
-    } else {
-      str(ex)
-    }
-    if ex-key != none {
-      [#metadata((ex: ex-key)) <castel-solution-item>]
-    }
     set par(first-line-indent: 0pt)
     text(weight: "bold", fill: rgb("#0f766e"))[
-      解#if ex != none {
-        let lbl = if type(ex) == label { ex } else { label(str(ex)) }
-        [（对应 #cref(lbl, fallback: ex-key)）]
-      } else if title != none {
-        [（#title）]
-      }：
+      解#if title != none [（#title）]：
     ]
     h(0.2em)
     body

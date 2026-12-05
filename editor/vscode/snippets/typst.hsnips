@@ -176,40 +176,40 @@ snippet sol "Solution block" b
 $0
 endsnippet
 
-# 课堂速记留白与课后复盘（行首 ？？ / ?? 直接触发存疑，或输入 dbt / ptd / exr / solx + Tab）
-snippet ？？ "Chinese ?? classroom doubt" iA
-#doubt[$1]$0
-endsnippet
-
-snippet ?? "ASCII ?? classroom doubt" bA
-#doubt[$1]$0
-endsnippet
-
-snippet dbt "Classroom doubt marker" b
-#doubt(topic: ``rv = Q``$1``rv = Q``)[
-  $2
-]
+# 论文与笔记高频结构：编号公式、学术三线表、参考文献与行内文献引用
+snippet eq "Numbered equation with label" b
+\$
+  $1
+\$ <eq:$2>
 $0
 endsnippet
 
-snippet ptd "Proof to-do marker" b
-#proof-todo(topic: ``rv = Q``$1``rv = Q``)[
-  $2
-]
+snippet tbl "Academic three-line table" b
+#figure(
+  table(
+    columns: (auto, 1fr),
+    [$1], [$2],
+    [$3], [$4],
+  ),
+  caption: [$5],
+  supplement: [表],
+) <tab:$6>
 $0
 endsnippet
 
-snippet exr "Exercise box with label" b
+snippet bib "Bibliography block (GB/T 7714)" b
+#bibliography(``rv = Q``$1refs.bib``rv = Q``)
+$0
+endsnippet
+
+snippet cit "Prose citation (#cite)" w
+#cite(<$1>, form: ``rv = Q``prose``rv = Q``)$0
+endsnippet
+
+snippet exr "Exercise box" b
 #exercise(title: ``rv = Q``$1``rv = Q``)[
   $2
 ] <ex:$3>
-$0
-endsnippet
-
-snippet solx "Solution linked to exercise label" b
-#solution(ex: <ex:$1>)[
-  $2
-]
 $0
 endsnippet
 

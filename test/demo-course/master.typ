@@ -34,5 +34,4 @@
   include lec
 }
 
-// 课后整理汇总页（`--input draft=false` 时自动隐藏）
-#review-summary(show-when-empty: false)
+#bibliography("refs.bib")

@@ -3,7 +3,7 @@
     castel-typst Windows + VS Code 一键安装与回滚脚本（JSONC 注释保留 + 自动备份）
 .DESCRIPTION
     自动完成：
-      1. 安装本地原生扩展 castel-typst.typst-smart-ime（Typst 三模态输入法防抖切换 + Smart Tab + 绘图/截图 + Alt+R 复盘）
+      1. 安装本地原生扩展 castel-typst.typst-smart-ime（Typst 三模态输入法防抖切换 + Smart Tab + 绘图/截图）
       2. 部署 Typst HyperSnips 片段（typst.hsnips）
       3. 无损合并 VS Code settings.json（保留原有 JSONC 注释，自动创建 .bak-castel-typst 备份）与 keybindings.json
       4. 检测并可选安装 Tinymist 与 HyperSnips (orangex4.hsnips)

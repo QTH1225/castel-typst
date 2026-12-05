@@ -239,13 +239,16 @@ function getTypstCursorContext(document, position) {
           continue;
         }
       }
-      if (ch === "<" && isLabelChar(next)) {
-        stack.push({ kind: "label" });
-        continue;
+      if (ch === "<") {
+        const beforeTrim = text.slice(Math.max(0, i - 3), i);
+        if (isLabelChar(next) || (i + 1 === len && /[\]\$]\s*$/.test(beforeTrim))) {
+          stack.push({ kind: "label" });
+          continue;
+        }
       }
-      if (ch === "@" && isLabelChar(next)) {
+      if (ch === "@") {
         const prev = i > 0 ? text[i - 1] : "";
-        if (!/[A-Za-z0-9._-]/.test(prev)) {
+        if (!/[A-Za-z0-9._-]/.test(prev) && (isLabelChar(next) || i + 1 === len)) {
           stack.push({ kind: "ref" });
           continue;
         }
@@ -534,117 +537,6 @@ function computeSmartTabAction(document, selection) {
   return { action: "fallback" };
 }
 
-/**
- * 平衡括号提取辅助（供课堂待补清单扫描复用）
- */
-function extractBalancedText(text, startIdx, openCh, closeCh) {
-  if (startIdx >= text.length || text[startIdx] !== openCh) {
-    return { inner: "", nextIdx: startIdx };
-  }
-  let depth = 0;
-  let inStr = false;
-  let i = startIdx;
-  while (i < text.length) {
-    const ch = text[i];
-    if (ch === "\\") {
-      i += 2;
-      continue;
-    }
-    if (inStr) {
-      if (ch === '"') inStr = false;
-      i++;
-      continue;
-    }
-    if (ch === '"') {
-      inStr = true;
-      i++;
-      continue;
-    }
-    if (ch === openCh) depth++;
-    else if (ch === closeCh) {
-      depth--;
-      if (depth === 0) {
-        return { inner: text.slice(startIdx + 1, i), nextIdx: i + 1 };
-      }
-    }
-    i++;
-  }
-  return { inner: text.slice(startIdx + 1), nextIdx: text.length };
-}
-
-/**
- * 纯函数扫描单个 Typst 文本中的 #doubt / #proof-todo / #exercise / #solution(ex: ...)
- */
-function scanReviewItemsFromText(text, relFile, fullPath) {
-  const items = [];
-  const exercises = [];
-  const solvedLabels = new Set();
-  const re = /#(doubt|proof-todo|exercise|solution)\b/g;
-
-  let m;
-  while ((m = re.exec(text)) !== null) {
-    const kind = m[1];
-    const lineStart = text.lastIndexOf("\n", m.index - 1) + 1;
-    if (text.slice(lineStart, m.index).trimStart().startsWith("//")) {
-      continue;
-    }
-    const line = text.slice(0, m.index).split("\n").length;
-
-    let pos = m.index + m[0].length;
-    let argsStr = "";
-    if (pos < text.length && text[pos] === "(") {
-      const res = extractBalancedText(text, pos, "(", ")");
-      argsStr = res.inner;
-      pos = res.nextIdx;
-    }
-    while (pos < text.length && (text[pos] === " " || text[pos] === "\t")) pos++;
-    let bodyStr = "";
-    if (pos < text.length && text[pos] === "[") {
-      const res = extractBalancedText(text, pos, "[", "]");
-      bodyStr = res.inner;
-      pos = res.nextIdx;
-    }
-
-    let summary = bodyStr.replace(/\s+/g, " ").trim();
-    if (summary.length > 84) summary = summary.slice(0, 81) + "...";
-
-    if (kind === "solution") {
-      const exM = /\bex\s*:\s*(?:<([^>]+)>|"([^"]+)")/.exec(argsStr);
-      if (exM) solvedLabels.add((exM[1] || exM[2]).trim());
-      continue;
-    }
-
-    if (kind === "doubt" || kind === "proof-todo") {
-      if (/\bresolved\s*:\s*true\b/.test(argsStr)) continue;
-      const topicM = /\btopic\s*:\s*"([^"]+)"/.exec(argsStr);
-      items.push({
-        kind,
-        file: relFile,
-        fullPath,
-        line,
-        topic: topicM ? topicM[1] : "",
-        summary,
-      });
-    } else if (kind === "exercise") {
-      const tail = text.slice(pos, pos + 64);
-      const lblM = /^\s*<([^>]+)>/.exec(tail);
-      if (!lblM) continue;
-      const titleM = /\btitle\s*:\s*"([^"]+)"/.exec(argsStr);
-      exercises.push({
-        kind: "exercise",
-        label: lblM[1].trim(),
-        topic: titleM ? titleM[1] : "",
-        file: relFile,
-        fullPath,
-        line,
-        summary,
-      });
-    }
-  }
-
-  return { items, exercises, solvedLabels };
-}
-
 class ImeDaemon {
   constructor(extensionPath) {
     this.extensionPath = extensionPath;
@@ -768,36 +660,6 @@ function resolveFiguresDir(docFsPath) {
     return path.join(grandParent, "figures");
   }
   return path.join(parent, "figures");
-}
-
-function collectCourseTypstFiles(docFsPath) {
-  const parent = path.dirname(docFsPath);
-  const grandParent = path.dirname(parent);
-  let courseDir = "";
-  if (path.basename(parent).toLowerCase() === "lectures" && fs.existsSync(path.join(grandParent, "master.typ"))) {
-    courseDir = grandParent;
-  } else if (fs.existsSync(path.join(parent, "lectures")) && fs.existsSync(path.join(parent, "master.typ"))) {
-    courseDir = parent;
-  }
-  if (courseDir) {
-    const lecDir = path.join(courseDir, "lectures");
-    if (fs.existsSync(lecDir)) {
-      const files = fs
-        .readdirSync(lecDir)
-        .filter((f) => f.toLowerCase().endsWith(".typ"))
-        .sort((a, b) => {
-          const na = parseInt((a.match(/\d+/) || ["999999"])[0], 10);
-          const nb = parseInt((b.match(/\d+/) || ["999999"])[0], 10);
-          return na !== nb ? na - nb : a.localeCompare(b);
-        })
-        .map((f) => ({
-          rel: `lectures/${f}`,
-          fullPath: path.join(lecDir, f),
-        }));
-      if (files.length > 0) return files;
-    }
-  }
-  return [{ rel: path.basename(docFsPath), fullPath: docFsPath }];
 }
 
 function runFigHelperAsync(args) {
@@ -1205,93 +1067,6 @@ function activate(context) {
     await vscode.commands.executeCommand("tab");
   });
 
-  // 课后整理一键跳转 Alt+R：扫描全课程所有未处理的 #doubt、#proof-todo 与未配对解答的 #exercise
-  const reviewItemsCmd = vscode.commands.registerCommand("castelSmartIme.reviewItems", async () => {
-    const editor = vscode.window.activeTextEditor;
-    if (!editor) return;
-    const docFs = editor.document.uri.fsPath;
-    const targets = collectCourseTypstFiles(docFs);
-
-    const openDocsByPath = new Map();
-    for (const d of vscode.workspace.textDocuments) {
-      openDocsByPath.set(path.resolve(d.uri.fsPath).toLowerCase(), d.getText());
-    }
-
-    const allDoubts = [];
-    const allTodos = [];
-    const allExercises = [];
-    const allSolved = new Set();
-
-    for (const t of targets) {
-      const key = path.resolve(t.fullPath).toLowerCase();
-      let text = openDocsByPath.get(key);
-      if (text === undefined) {
-        try {
-          text = fs.readFileSync(t.fullPath, "utf8");
-        } catch (_) {
-          continue;
-        }
-      }
-      const res = scanReviewItemsFromText(text, t.rel, t.fullPath);
-      for (const it of res.items) {
-        if (it.kind === "doubt") allDoubts.push(it);
-        else allTodos.push(it);
-      }
-      for (const ex of res.exercises) allExercises.push(ex);
-      for (const lbl of res.solvedLabels) allSolved.add(lbl);
-    }
-
-    const unsolved = allExercises.filter((ex) => !allSolved.has(ex.label));
-    const picks = [];
-
-    for (const it of allDoubts) {
-      picks.push({
-        label: `$(question) 存疑${it.topic ? `：${it.topic}` : ""}`,
-        description: `${it.file}:${it.line}`,
-        detail: it.summary || "（无正文）",
-        fullPath: it.fullPath,
-        line: it.line,
-      });
-    }
-    for (const it of allTodos) {
-      picks.push({
-        label: `$(edit) 证明待补${it.topic ? `：${it.topic}` : ""}`,
-        description: `${it.file}:${it.line}`,
-        detail: it.summary || "（无正文）",
-        fullPath: it.fullPath,
-        line: it.line,
-      });
-    }
-    for (const ex of unsolved) {
-      picks.push({
-        label: `$(checklist) 未解习题 <${ex.label}>${ex.topic ? `：${ex.topic}` : ""}`,
-        description: `${ex.file}:${ex.line}`,
-        detail: ex.summary || "（无题干）",
-        fullPath: ex.fullPath,
-        line: ex.line,
-      });
-    }
-
-    if (picks.length === 0) {
-      vscode.window.showInformationMessage("本课程当前暂无未处理的课堂存疑、待补证明或未解习题。");
-      return;
-    }
-
-    const picked = await vscode.window.showQuickPick(picks, {
-      matchOnDescription: true,
-      matchOnDetail: true,
-      placeHolder: `共 ${allDoubts.length} 条存疑 · ${allTodos.length} 条证明待补 · ${unsolved.length} 道未解习题（回车直接跳转补全）`,
-    });
-    if (!picked) return;
-
-    const targetDoc = await vscode.workspace.openTextDocument(picked.fullPath);
-    const targetEditor = await vscode.window.showTextDocument(targetDoc);
-    const ln = Math.max(0, Math.min(picked.line - 1, targetDoc.lineCount - 1));
-    const pos = new vscode.Position(ln, 0);
-    targetEditor.selection = new vscode.Selection(pos, pos);
-    targetEditor.revealRange(new vscode.Range(pos, pos), vscode.TextEditorRevealType.InCenter);
-  });
-
   // Castel Rofi 同款二次编辑 Alt+U
   const editFigureCmd = vscode.commands.registerCommand("castelSmartIme.editFigure", async () => {
     const editor = vscode.window.activeTextEditor;
@@ -1371,7 +1146,6 @@ function activate(context) {
     pasteFigureCmd,
     editFigureCmd,
     smartTabCmd,
-    reviewItemsCmd,
     { dispose: clearDebounce },
     vscode.workspace.onDidChangeTextDocument((e) => {
       if (e.contentChanges && e.contentChanges.length > 0) {
@@ -1404,5 +1178,4 @@ module.exports = {
   getTypstCursorContext,
   isInsideMath,
   computeSmartTabAction,
-  scanReviewItemsFromText,
 };

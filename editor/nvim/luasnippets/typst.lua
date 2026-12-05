@@ -176,34 +176,43 @@ $ <>
     { i(1), i(0) }
   )),
 
-  s({ trig = "？？", snippetType = "autosnippet", wordTrig = false }, fmta(
-    "#doubt[<>]<>",
-    { i(1), i(0) }
-  ), { condition = in_text }),
-
-  s({ trig = "??", snippetType = "autosnippet", wordTrig = false }, fmta(
-    "#doubt[<>]<>",
-    { i(1), i(0) }
-  ), { condition = in_text }),
-
-  ts("dbt", fmta(
+  ts("eq", fmta(
     [[
-#doubt(topic: "<>")[
+$
   <>
-]
+$ <<eq:<>>>
 <>
 ]],
-    { i(1, "疑问点"), i(2), i(0) }
+    { i(1), i(2, "label"), i(0) }
   )),
 
-  ts("ptd", fmta(
+  ts("tbl", fmta(
     [[
-#proof-todo(topic: "<>")[
-  <>
-]
+#figure(
+  table(
+    columns: (auto, 1fr),
+    [<>], [<>],
+    [<>], [<>],
+  ),
+  caption: [<>],
+  supplement: [表],
+) <<tab:<>>>
 <>
 ]],
-    { i(1, "待补证明"), i(2), i(0) }
+    { i(1, "列1"), i(2, "列2"), i(3), i(4), i(5, "表题"), i(6, "label"), i(0) }
+  )),
+
+  ts("bib", fmta(
+    [[
+#bibliography("<>")
+<>
+]],
+    { i(1, "refs.bib"), i(0) }
+  )),
+
+  ts("cit", fmta(
+    '#cite(<<<>>>, form: "prose")<>',
+    { i(1, "key"), i(0) }
   )),
 
   ts("exr", fmta(
@@ -214,16 +223,6 @@ $ <>
 <>
 ]],
     { i(1, "习题"), i(2), i(3, "1.1"), i(0) }
-  )),
-
-  ts("solx", fmta(
-    [[
-#solution(ex: <<ex:<>>>)[
-  <>
-]
-<>
-]],
-    { i(1, "1.1"), i(2), i(0) }
   )),
 
   ts("lec", fmta(

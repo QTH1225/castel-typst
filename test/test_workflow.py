@@ -54,17 +54,14 @@ def assert_typst_compile(typ_file: Path, pdf_file: Path, extra_args: list[str] |
 def test_demo_course_compile() -> str:
     master = TEST_DIR / "demo-course" / "master.typ"
     out_all = OUT_DIR / "demo-course-all.pdf"
-    out_final = OUT_DIR / "demo-course-final.pdf"
     out_recent = OUT_DIR / "demo-course-recent.pdf"
 
     assert_typst_compile(master, out_all, ["--input", "mode=all"])
-    assert_typst_compile(master, out_final, ["--input", "mode=all", "--input", "draft=false"])
     assert_typst_compile(master, out_recent, ["--input", "mode=recent", "--input", "recent=1"])
 
     size_all = out_all.stat().st_size
-    size_final = out_final.stat().st_size
     size_recent = out_recent.stat().st_size
-    return f"all={size_all}B, final={size_final}B, recent(1)={size_recent}B"
+    return f"all={size_all}B, recent(1)={size_recent}B"
 
 
 def test_snippet_playground_compile() -> str:
@@ -127,33 +124,17 @@ def test_cli_end_to_end() -> str:
             encoding="utf-8",
         )
 
-        # 4. 调用 CLI 编译该临时课程（含 --final 终稿模式）
+        # 4. 调用 CLI 编译该临时课程
         out_pdf = OUT_DIR / "cli-generated-course.pdf"
         r4 = run_cmd([
             sys.executable, str(notes_cli), "build", str(course_dir),
-            "--final", "-o", str(out_pdf),
+            "-o", str(out_pdf),
         ])
         if r4.returncode != 0:
             raise AssertionError(f"CLI build 失败:\n{r4.stdout}\n{r4.stderr}")
         assert out_pdf.exists() and out_pdf.stat().st_size > 1000, "CLI 编译 PDF 异常"
 
-        # 5. 验证 CLI review 扫描 demo-course（存疑 1、证明待补 1、未解标记习题 1、已解 1）
-        r5 = run_cmd([
-            sys.executable, str(notes_cli), "review", str(TEST_DIR / "demo-course"), "--json",
-        ])
-        if r5.returncode != 0:
-            raise AssertionError(f"CLI review 失败:\n{r5.stderr}")
-        rev = json.loads(r5.stdout)
-        if (
-            len(rev["doubts"]) != 1
-            or len(rev["proof_todos"]) != 1
-            or len(rev["unsolved_exercises"]) != 1
-            or rev["unsolved_exercises"][0]["label"] != "ex:2.2"
-            or rev["solved_count"] != 1
-        ):
-            raise AssertionError(f"CLI review 结果不符合预期: {rev}")
-
-        return f"init+new-lec+fig+build(--final)+review OK ({out_pdf.stat().st_size}B)"
+        return f"init+new-lec+fig+build OK ({out_pdf.stat().st_size}B)"
     finally:
         if tmp_base.exists():
             shutil.rmtree(tmp_base)
@@ -209,7 +190,7 @@ def test_editor_configs() -> str:
             "const M=require('module');const orig=M._load;"
             "M._load=function(r){if(r==='vscode')return{Position:class{constructor(l,c){this.line=l;this.character=c}},"
             "Range:class{constructor(a,b){this.start=a;this.end=b}},StatusBarAlignment:{Right:2},window:{},workspace:{},commands:{}};return orig.apply(this,arguments);};"
-            f"const {{getTypstCursorContext,isInsideMath,computeSmartTabAction,scanReviewItemsFromText}}=require({json.dumps(str(ext_js))});"
+            f"const {{getTypstCursorContext,isInsideMath,computeSmartTabAction}}=require({json.dumps(str(ext_js))});"
             "const mkDoc=lines=>({lineCount:lines.length,lineAt:i=>({text:lines[i]}),getText:r=>{let out=[];for(let i=r.start.line;i<=r.end.line;i++){let s=lines[i];if(i===r.end.line)s=s.slice(0,r.end.character);if(i===r.start.line)s=s.slice(r.start.character);out.push(s);}return out.join('\\n');}});"
             "const cs=[['中文正文',false],['中文 $x+1',true],['中文 $x+1$ 中文',false],['中文 \\\\$不是公式',false],"
             "['`code $x` 正文',false],['// 注释 $x\\n正文',false],['$ x \"且',false],['$ x \"且\" y',true]];"
@@ -222,6 +203,8 @@ def test_editor_configs() -> str:
             "['#incfig(image(\"figures/a.svg','code'],"
             "['#incfig(image(\"figures/a.svg\", width: 78%), caption: [图题','text'],"
             "['#incfig(image(\"a.svg\"), caption: [图]) <fig:a','code'],"
+            "['$ E = m c^2 $ <','code'],"
+            "['如 @','code'],"
             "['如 @thm:supremum','code'],"
             "['联系 user@email.com','text'],"
             "['$ #text(fill: red)[中文','text'],"
@@ -229,9 +212,6 @@ def test_editor_configs() -> str:
             "['#show: note-setup.with(title: \"笔记','text']"
             "];"
             "for(const [t,ez] of zc){const ls=t.split('\\n');const ctx=getTypstCursorContext(mkDoc(ls),{line:ls.length-1,character:ls[ls.length-1].length});if(ctx.zone!==ez)throw new Error('3mode fail:'+t+' got '+JSON.stringify(ctx));}"
-            "const revSample='#doubt(topic: \"疑问\")[待查]\\n#doubt(resolved: true)[已解决]\\n#proof-todo[补证]\\n#exercise(title: \"题1\")[内容] <ex:1>\\n#solution(ex: <ex:1>)[答]\\n#exercise(title: \"题2\")[内容] <ex:2>';"
-            "const rv=scanReviewItemsFromText(revSample,'lec_01.typ','lec_01.typ');"
-            "if(rv.items.length!==2||rv.exercises.length!==2||!rv.solvedLabels.has('ex:1')||rv.solvedLabels.has('ex:2'))throw new Error('review scan fail:'+JSON.stringify(rv));"
             "const figLine='#incfig(image(\"figures/fig-20261205-170000.svg\", width: 78%), caption: [fig-20261205-170000]) <fig:fig-20261205-170000>';"
             "const d1=mkDoc([figLine]);"
             "const a1=computeSmartTabAction(d1,{active:{line:0,character:figLine.length},start:{line:0,character:figLine.length},end:{line:0,character:figLine.length},isEmpty:true});"

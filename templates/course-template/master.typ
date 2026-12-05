@@ -35,6 +35,5 @@
   include lec
 }
 
-// 课后整理汇总页：自动汇总全课程的 #doubt、#proof-todo 与未配对解答的 #exercise
-// 导出干净终稿时传入 `--input draft=false` 即可自动隐藏所有草稿框与汇总页
-#review-summary(show-when-empty: false)
+// 如需论文/讲义参考文献，在同目录放 refs.bib 并取消下方注释即可（默认 GB/T 7714 国标样式）：
+// #bibliography("refs.bib")

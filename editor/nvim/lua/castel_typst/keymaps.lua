@@ -113,7 +113,7 @@ local function find_course_dir(buf_path)
   return nil
 end
 
-local function compile_typst_pdf(final_mode)
+local function compile_typst_pdf()
   local buf_path = vim.fn.expand("%:p")
   if buf_path == "" then
     return
@@ -122,16 +122,9 @@ local function compile_typst_pdf(final_mode)
   local root = find_repo_root(buf_path)
   local course_dir = find_course_dir(buf_path)
   local entry = course_dir and (course_dir .. "/master.typ") or buf_path
-  local suffix = final_mode and "-final.pdf" or ".pdf"
-  local out_pdf = entry:gsub("%.typ$", suffix)
+  local out_pdf = entry:gsub("%.typ$", ".pdf")
 
-  local cmd = { "typst", "compile", "--root", root }
-  if final_mode then
-    table.insert(cmd, "--input")
-    table.insert(cmd, "draft=false")
-  end
-  table.insert(cmd, entry)
-  table.insert(cmd, out_pdf)
+  local cmd = { "typst", "compile", "--root", root, entry, out_pdf }
 
   vim.notify("正在编译 Typst PDF: " .. vim.fn.fnamemodify(out_pdf, ":t") .. " ...", vim.log.levels.INFO)
   vim.system(cmd, { text = true }, function(res)
@@ -142,68 +135,6 @@ local function compile_typst_pdf(final_mode)
         vim.notify("Typst 编译失败:\n" .. (res.stderr or res.stdout or ""), vim.log.levels.ERROR)
       end
     end)
-  end)
-end
-
-local function open_review_picker(scripts_dir)
-  local cli = scripts_dir and (scripts_dir .. "/castel_notes.py") or nil
-  if not cli or vim.fn.filereadable(cli) ~= 1 then
-    vim.notify("未找到 castel_notes.py", vim.log.levels.ERROR)
-    return
-  end
-  local buf_path = vim.fn.expand("%:p")
-  local target = find_course_dir(buf_path) or buf_path
-  local out = vim.fn.system({ "python", cli, "review", target, "--json" })
-  if vim.v.shell_error ~= 0 then
-    vim.notify("扫描待补清单失败:\n" .. vim.trim(out), vim.log.levels.ERROR)
-    return
-  end
-  local ok, data = pcall(vim.json.decode, out)
-  if not ok or type(data) ~= "table" then
-    vim.notify("解析待补清单 JSON 失败", vim.log.levels.ERROR)
-    return
-  end
-
-  local entries = {}
-  for _, it in ipairs(data.doubts or {}) do
-    table.insert(entries, {
-      display = string.format("[存疑] %s:%d %s%s", it.file, it.line, it.topic ~= "" and ("(" .. it.topic .. ") ") or "", it.summary or ""),
-      path = it.path,
-      line = it.line,
-    })
-  end
-  for _, it in ipairs(data.proof_todos or {}) do
-    table.insert(entries, {
-      display = string.format("[证明待补] %s:%d %s%s", it.file, it.line, it.topic ~= "" and ("(" .. it.topic .. ") ") or "", it.summary or ""),
-      path = it.path,
-      line = it.line,
-    })
-  end
-  for _, ex in ipairs(data.unsolved_exercises or {}) do
-    table.insert(entries, {
-      display = string.format("[未解习题 <%s>] %s:%d %s", ex.label, ex.file, ex.line, ex.title or ex.summary or ""),
-      path = ex.path,
-      line = ex.line,
-    })
-  end
-
-  if #entries == 0 then
-    vim.notify("本课程当前暂无未处理的课堂存疑、待补证明或未解习题。", vim.log.levels.INFO)
-    return
-  end
-
-  vim.ui.select(entries, {
-    prompt = string.format("课后待补清单（共 %d 项，回车直达）：", #entries),
-    format_item = function(item)
-      return item.display
-    end,
-  }, function(choice)
-    if not choice then
-      return
-    end
-    vim.cmd.edit(vim.fn.fnameescape(choice.path))
-    pcall(vim.api.nvim_win_set_cursor, 0, { choice.line, 0 })
-    vim.cmd("normal! zz")
   end)
 end
 
@@ -343,15 +274,7 @@ function M.setup(opts)
       -- Normal 模式工作流快捷键
       map("n", "<leader>tp", "<cmd>TypstPreview<CR>", "启动或重新打开 Typst 浏览器实时预览")
       map("n", "<leader>tx", "<cmd>TypstPreviewStop<CR>", "停止 Typst 实时预览")
-      map("n", "<leader>tb", function()
-        compile_typst_pdf(false)
-      end, "编译当前课程/文件 PDF（含草稿标记与汇总页）")
-      map("n", "<leader>tB", function()
-        compile_typst_pdf(true)
-      end, "编译终稿 PDF（--input draft=false 隐藏草稿）")
-      map("n", "<leader>tr", function()
-        open_review_picker(opts.scripts_dir)
-      end, "课后待补清单一键跳转（存疑/证明待补/未解习题）")
+      map("n", "<leader>tb", compile_typst_pdf, "编译当前课程/文件 PDF")
       map("n", "<leader>tm", lsp.pin_course_master, "锁定当前课程 master.typ 为主文件")
       map("n", "<leader>tu", lsp.unpin_main, "取消 Tinymist 主文件锁定")
       map("n", "<leader>ti", ime.toggle, "开关数学区输入法自动切换")
