@@ -1,0 +1,891 @@
+global
+// castel-typst — 适用于 VS Code `orangex4.hsnips` (HyperSnips for Math)
+// 已深度对齐个人 LaTeX Suite 肌肉记忆（aa/bb/@e/:e/rd/invs/ee/x,./pa2/oinf/bra/ket/idenN/case/avg 等）
+// 注意 1：orangex4.hsnips 0.4.8 在片段正文中存在双引号转义 Bug，故通过常量 Q = '"' 输出字面双引号。
+// 注意 2：VS Code 扩展宿主下 `global` 顶层无全局 `require`，统一由片段内部传入 `require`。
+
+const Q = '"';
+
+function resolveFsPath(req, uriStr) {
+    if (!uriStr) return "";
+    try {
+        if (uriStr.startsWith("file://")) {
+            return req("url").fileURLToPath(uriStr);
+        }
+    } catch (_) {}
+    return uriStr;
+}
+
+function findFigHelper(req, docFsPath, workspaceUri) {
+    const fs = req("fs");
+    const nodePath = req("path");
+    const candidates = [];
+    if (typeof process !== "undefined" && process.env && process.env.CASTEL_TYPST_ROOT) {
+        candidates.push(nodePath.join(process.env.CASTEL_TYPST_ROOT, "scripts", "fig_helper.py"));
+    }
+    const wsFs = resolveFsPath(req, workspaceUri);
+    if (wsFs) {
+        candidates.push(nodePath.join(wsFs, "scripts", "fig_helper.py"));
+    }
+    let cur = docFsPath ? nodePath.dirname(docFsPath) : "";
+    for (let depth = 0; depth < 6 && cur; depth++) {
+        candidates.push(nodePath.join(cur, "scripts", "fig_helper.py"));
+        const parent = nodePath.dirname(cur);
+        if (parent === cur) break;
+        cur = parent;
+    }
+    for (const c of candidates) {
+        if (c && fs.existsSync(c)) return c;
+    }
+    return "";
+}
+
+function runFigHelper(req, action, docUri, workspaceUri) {
+    const { execFileSync } = req("child_process");
+    const docFs = resolveFsPath(req, docUri);
+    const helper = findFigHelper(req, docFs, workspaceUri);
+    if (!helper) {
+        return "// [castel-typst] 未找到 scripts/fig_helper.py，请先打开 castel-typst 工作区或设置环境变量 CASTEL_TYPST_ROOT";
+    }
+    try {
+        const args = [helper, action, "--source-file", docFs, "--snippet-only"];
+        if (action === "create") args.push("--open");
+        const out = execFileSync("python", args, {
+            encoding: "utf8",
+            timeout: 8000,
+            windowsHide: true,
+            env: Object.assign({}, process.env, { PYTHONUTF8: "1", PYTHONIOENCODING: "utf-8" }),
+        });
+        return out.trim();
+    } catch (err) {
+        const msg = (err && err.stderr ? String(err.stderr) : String(err)).trim().replace(/\r?\n/g, " ");
+        return "// [castel-typst 插图提示] " + msg;
+    }
+}
+
+function genIdentityMatrix(n) {
+    const size = parseInt(n, 10);
+    const rows = [];
+    for (let i = 0; i < size; i++) {
+        const cols = [];
+        for (let j = 0; j < size; j++) {
+            cols.push(i === j ? "1" : "0");
+        }
+        rows.push("  " + cols.join(", "));
+    }
+    return "mat(delim: " + Q + "(" + Q + ",\n" + rows.join(";\n") + "\n)";
+}
+endglobal
+
+# ============================================================
+# 1. 正文区：中文进公式、PixPin 截图插图、Inkscape 矢量画图与定理盒子
+# ============================================================
+
+# 中文输入法下按 Shift+4 输入 `￥` 自动转为行内公式 `$|$`（配合 typst-smart-ime 自动切英文）
+snippet ￥ "Chinese Shift+4 inline math" iA
+\$$1\$$0
+endsnippet
+
+snippet mk "Inline math" wA
+\$$1\$$0
+endsnippet
+
+snippet dm "Display math" wA
+\$
+  $1
+\$
+$0
+endsnippet
+
+# PixPin (Ctrl+~) 截图后，空行输入 pfig + Tab 一键存 PNG 到 figures/ 并插入 #incfig
+snippet pfig "Paste PixPin/clipboard screenshot into figures/" b
+``rv = runFigHelper(require, "paste", path, w)``$0
+endsnippet
+
+# Castel 风格：空行输入 sfig + Tab 一键建 SVG 画布并自动唤起 Inkscape 画图（Ctrl+S 实时刷新）
+snippet sfig "Create SVG and launch Inkscape" b
+``rv = runFigHelper(require, "create", path, w)``$0
+endsnippet
+
+# 手动输入已有图片路径快速封装 #incfig
+snippet fig "Insert #incfig template" b
+#incfig(image(``rv = Q``../figures/$1``rv = Q``, width: 78%), caption: [$2]) <fig:$3>
+$0
+endsnippet
+
+snippet thm "Theorem box" b
+#theorem(title: ``rv = Q``$1``rv = Q``)[
+  $2
+] <thm:$3>
+$0
+endsnippet
+
+snippet def "Definition box" b
+#definition(title: ``rv = Q``$1``rv = Q``)[
+  $2
+] <def:$3>
+$0
+endsnippet
+
+snippet lem "Lemma box" b
+#lemma(title: ``rv = Q``$1``rv = Q``)[
+  $2
+] <lem:$3>
+$0
+endsnippet
+
+snippet prop "Proposition box" b
+#proposition(title: ``rv = Q``$1``rv = Q``)[
+  $2
+] <prop:$3>
+$0
+endsnippet
+
+snippet cor "Corollary box" b
+#corollary[
+  $1
+] <cor:$2>
+$0
+endsnippet
+
+snippet prf "Proof block" b
+#proof[
+  $1
+]
+$0
+endsnippet
+
+snippet exm "Example box" b
+#example(title: ``rv = Q``$1``rv = Q``)[
+  $2
+]
+$0
+endsnippet
+
+snippet rmk "Remark box" b
+#remark[
+  $1
+]
+$0
+endsnippet
+
+snippet sol "Solution block" b
+#solution[
+  $1
+]
+$0
+endsnippet
+
+# 课堂速记留白与课后复盘（行首 ？？ / ?? 直接触发存疑，或输入 dbt / ptd / exr / solx + Tab）
+snippet ？？ "Chinese ?? classroom doubt" iA
+#doubt[$1]$0
+endsnippet
+
+snippet ?? "ASCII ?? classroom doubt" bA
+#doubt[$1]$0
+endsnippet
+
+snippet dbt "Classroom doubt marker" b
+#doubt(topic: ``rv = Q``$1``rv = Q``)[
+  $2
+]
+$0
+endsnippet
+
+snippet ptd "Proof to-do marker" b
+#proof-todo(topic: ``rv = Q``$1``rv = Q``)[
+  $2
+]
+$0
+endsnippet
+
+snippet exr "Exercise box with label" b
+#exercise(title: ``rv = Q``$1``rv = Q``)[
+  $2
+] <ex:$3>
+$0
+endsnippet
+
+snippet solx "Solution linked to exercise label" b
+#solution(ex: <ex:$1>)[
+  $2
+]
+$0
+endsnippet
+
+snippet lec "Lecture header" b
+#lecture-header($1, ``rv = Q + new Date().toISOString().slice(0, 10) + Q``, ``rv = Q``$2``rv = Q``)
+
+= $2
+
+$0
+endsnippet
+
+# ============================================================
+# 2. 数学区：希腊字母（对齐个人 latex-snippets.md 习惯）
+# ============================================================
+
+snippet aa "alpha" wAm
+alpha
+endsnippet
+
+snippet bb "beta" wAm
+beta
+endsnippet
+
+snippet cc "chi" wAm
+chi
+endsnippet
+
+snippet gg "gamma" wAm
+gamma
+endsnippet
+
+snippet GG "Gamma" wAm
+Gamma
+endsnippet
+
+snippet dd "delta" wAm
+delta
+endsnippet
+
+snippet DD "Delta" wAm
+Delta
+endsnippet
+
+snippet @e "epsilon" iAm
+epsilon
+endsnippet
+
+snippet @E "epsilon" iAm
+epsilon
+endsnippet
+
+snippet :e "varepsilon (eps)" iAm
+eps
+endsnippet
+
+snippet :E "varepsilon (eps)" iAm
+eps
+endsnippet
+
+snippet @z "zeta" iAm
+zeta
+endsnippet
+
+snippet @Z "zeta" iAm
+zeta
+endsnippet
+
+snippet @t "theta" iAm
+theta
+endsnippet
+
+snippet @T "Theta" iAm
+Theta
+endsnippet
+
+snippet @k "kappa" iAm
+kappa
+endsnippet
+
+snippet @K "kappa" iAm
+kappa
+endsnippet
+
+snippet @l "lambda" iAm
+lambda
+endsnippet
+
+snippet @L "Lambda" iAm
+Lambda
+endsnippet
+
+snippet @m "mu" iAm
+mu
+endsnippet
+
+snippet @M "mu" iAm
+mu
+endsnippet
+
+snippet @r "rho" iAm
+rho
+endsnippet
+
+snippet @R "rho" iAm
+rho
+endsnippet
+
+snippet @s "sigma" iAm
+sigma
+endsnippet
+
+snippet @S "Sigma" iAm
+Sigma
+endsnippet
+
+snippet ome "omega" wAm
+omega
+endsnippet
+
+snippet @o "omega" iAm
+omega
+endsnippet
+
+snippet @O "Omega" iAm
+Omega
+endsnippet
+
+snippet @p "pi" iAm
+pi
+endsnippet
+
+snippet @x "xi" iAm
+xi
+endsnippet
+
+snippet @f "phi.alt" iAm
+phi.alt
+endsnippet
+
+snippet @F "Phi" iAm
+Phi
+endsnippet
+
+snippet @y "psi" iAm
+psi
+endsnippet
+
+snippet @Y "Psi" iAm
+Psi
+endsnippet
+
+# ============================================================
+# 3. 数学区：上下标、字体、修饰与运算符
+# ============================================================
+
+snippet dsp "display style" wAm
+display($1)$0
+endsnippet
+
+snippet te "text in math (Tab)" wm
+``rv = Q``$1``rv = Q``$0
+endsnippet
+
+snippet text "text in math (auto)" wAm
+``rv = Q``$1``rv = Q``$0
+endsnippet
+
+snippet tt "Chinese text in math" wAm
+``rv = Q``$1``rv = Q``$0
+endsnippet
+
+snippet bf "bold" wAm
+bold($1)$0
+endsnippet
+
+snippet rm "upright roman" wAm
+upright($1)$0
+endsnippet
+
+snippet mcal "calligraphic" wAm
+cal($1)$0
+endsnippet
+
+snippet mbb "blackboard bold" wAm
+bb($1)$0
+endsnippet
+
+snippet sr "squared" iAm
+^2
+endsnippet
+
+snippet cb "cubed" iAm
+^3
+endsnippet
+
+snippet rd "superscript" iAm
+^($1)$0
+endsnippet
+
+snippet invs "inverse" iAm
+^(-1)
+endsnippet
+
+snippet conj "conjugate" iAm
+^*
+endsnippet
+
+snippet __ "subscript" iAm
+_($1)$0
+endsnippet
+
+snippet sts "text subscript" iAm
+_(``rv = Q``$1``rv = Q``)$0
+endsnippet
+
+snippet ee "exponential" wAm
+e^($1)$0
+endsnippet
+
+snippet sq "square root" wAm
+sqrt(${1:${VISUAL}})$0
+endsnippet
+
+snippet // "fraction" iAm
+(${1:${VISUAL}})/($2)$0
+endsnippet
+
+snippet trace "trace" wAm
+tr
+endsnippet
+
+snippet re "real part" wAm
+Re
+endsnippet
+
+snippet im "imaginary part" wAm
+Img
+endsnippet
+
+# 字母后接 ,. 或 ., 快速加粗向量（x,. -> bold(x)）
+snippet `([A-Za-z]),\.` "bold vector ,." iAm
+bold(``rv = m[1]``)
+endsnippet
+
+snippet `([A-Za-z])\.,` "bold vector .," iAm
+bold(``rv = m[1]``)
+endsnippet
+
+# 自动数字下标（a1 -> a_1，a_12 -> a_(12)）
+priority -1
+snippet `([A-Za-z])(\d)` "auto single subscript" iAm
+``rv = m[1]``_``rv = m[2]``
+endsnippet
+
+snippet `([A-Za-z])_(\d\d)` "auto multi-digit subscript" iAm
+``rv = m[1]``_(``rv = m[2]``)
+endsnippet
+
+# 字母后快速索引下标（xii -> x_i, xjj -> x_j, xnn -> x_n, npp -> _(n+1)）
+snippet `([A-Za-z0-9\)\]])ii` "index i" iAm
+``rv = m[1]``_i
+endsnippet
+
+snippet `([A-Za-z0-9\)\]])jj` "index j" iAm
+``rv = m[1]``_j
+endsnippet
+
+snippet `([A-Za-z0-9\)\]])nn` "index n" iAm
+``rv = m[1]``_n
+endsnippet
+
+snippet npp "n+1 subscript" iAm
+_(n+1)
+endsnippet
+
+snippet ipp "i+1 subscript" iAm
+_(i+1)
+endsnippet
+
+snippet jpp "j+1 subscript" iAm
+_(j+1)
+endsnippet
+
+# 后缀修饰（xbar / xhat / xddot / xdot / xvec / xtilde / xund）
+priority 3
+snippet `([A-Za-z])ddot` "ddot postfix" iAm
+dot.double(``rv = m[1]``)
+endsnippet
+
+priority 1
+snippet `([A-Za-z])dot` "dot postfix" iAm
+dot(``rv = m[1]``)
+endsnippet
+
+snippet `([A-Za-z])bar` "overline postfix" iAm
+overline(``rv = m[1]``)
+endsnippet
+
+snippet `([A-Za-z])hat` "hat postfix" iAm
+hat(``rv = m[1]``)
+endsnippet
+
+snippet `([A-Za-z])vec` "vec postfix" iAm
+arrow(``rv = m[1]``)
+endsnippet
+
+snippet `([A-Za-z])tilde` "tilde postfix" iAm
+tilde(``rv = m[1]``)
+endsnippet
+
+snippet `([A-Za-z])und` "underline postfix" iAm
+underline(``rv = m[1]``)
+endsnippet
+
+# 前缀修饰（词边界触发，避免与后缀冲突）
+priority 2
+snippet ddot "ddot prefix" wAm
+dot.double($1)$0
+endsnippet
+
+snippet bar "overline prefix" wAm
+overline($1)$0
+endsnippet
+
+snippet und "underline prefix" wAm
+underline($1)$0
+endsnippet
+
+snippet vec "vec prefix" wAm
+arrow($1)$0
+endsnippet
+
+# Visual 包裹快捷（选中后按 Tab 触发，避免单字母误触）
+snippet ubr "underbrace visual" wm
+underbrace(${1:${VISUAL}}, $2)$0
+endsnippet
+
+snippet cnc "cancel visual" wm
+cancel(${1:${VISUAL}})$0
+endsnippet
+
+# ============================================================
+# 4. 数学区：符号、逻辑、集合与常用字母
+# ============================================================
+
+snippet ooo "infinity" iAm
+infinity
+endsnippet
+
+snippet lim "limit" wAm
+lim_($1 -> $2) $0
+endsnippet
+
+snippet +- "plus minus" iAm
+plus.minus 
+endsnippet
+
+snippet -+ "minus plus" iAm
+minus.plus 
+endsnippet
+
+snippet ... "dots" iAm
+dots.c 
+endsnippet
+
+snippet <-> "leftrightarrow" iAm
+arrow.l.r 
+endsnippet
+
+snippet !> "mapsto" iAm
+mapsto 
+endsnippet
+
+snippet \\\ "setminus" iAm
+without 
+endsnippet
+
+snippet || "mid" iAm
+mid(|) 
+endsnippet
+
+snippet and "intersection" wAm
+sect 
+endsnippet
+
+snippet orr "union" wAm
+union 
+endsnippet
+
+snippet inn "in" wAm
+in 
+endsnippet
+
+snippet set "set braces" wAm
+lr({ $1 })$0
+endsnippet
+
+snippet => "implies" iAm
+implies 
+endsnippet
+
+snippet =< "impliedby" iAm
+arrow.l.double 
+endsnippet
+
+snippet iff "iff" wAm
+iff 
+endsnippet
+
+snippet === "equiv" iAm
+equiv 
+endsnippet
+
+snippet Sq "square" wAm
+square
+endsnippet
+
+snippet >> "gg" iAm
+gt.double 
+endsnippet
+
+snippet << "ll" iAm
+lt.double 
+endsnippet
+
+snippet ~~ "sim" iAm
+tilde.op 
+endsnippet
+
+snippet ~= "approx" iAm
+approx 
+endsnippet
+
+snippet prop "propto" wAm
+prop 
+endsnippet
+
+snippet nabl "nabla" wAm
+nabla
+endsnippet
+
+snippet del "nabla" wAm
+nabla
+endsnippet
+
+snippet xx "times" wAm
+times 
+endsnippet
+
+snippet ** "cdot" iAm
+dot.c 
+endsnippet
+
+snippet para "parallel" wAm
+parallel 
+endsnippet
+
+snippet lll "ell" iAm
+ell
+endsnippet
+
+snippet LL "cal L" wAm
+cal(L)
+endsnippet
+
+snippet HH "cal H" wAm
+cal(H)
+endsnippet
+
+snippet AA "cal A" wAm
+cal(A)
+endsnippet
+
+snippet BB "bold B" wAm
+bold(B)
+endsnippet
+
+snippet II "indicator 1" wAm
+bb(1)
+endsnippet
+
+# ============================================================
+# 5. 单位矢量、导数与偏导数、积分
+# ============================================================
+
+snippet :i "unit i" iAm
+bold(i)
+endsnippet
+
+snippet :j "unit j" iAm
+bold(j)
+endsnippet
+
+snippet :k "unit k" iAm
+bold(k)
+endsnippet
+
+snippet :x "unit x hat" iAm
+hat(bold(x))
+endsnippet
+
+snippet :y "unit y hat" iAm
+hat(bold(y))
+endsnippet
+
+snippet :z "unit z hat" iAm
+hat(bold(z))
+endsnippet
+
+snippet par "partial derivative (Tab)" wm
+(partial $1)/(partial $2)$0
+endsnippet
+
+snippet pa2 "second partial" wAm
+(partial^2 $1)/(partial $2^2)$0
+endsnippet
+
+snippet pa3 "third partial" wAm
+(partial^3 $1)/(partial $2^3)$0
+endsnippet
+
+priority 2
+snippet `pa([A-Za-z])([A-Za-z])2` "second partial auto" iAm
+(partial^2 ``rv = m[1]``)/(partial ``rv = m[2]``^2) 
+endsnippet
+
+snippet `pa([A-Za-z])([A-Za-z])` "partial auto (Tab)" wm
+(partial ``rv = m[1]``)/(partial ``rv = m[2]``) 
+endsnippet
+
+priority 2
+snippet `de([A-Za-z])([A-Za-z])2` "second derivative auto" iAm
+(dif^2 ``rv = m[1]``)/(dif ``rv = m[2]``^2) 
+endsnippet
+
+snippet `de([A-Za-z])([A-Za-z])` "derivative auto (Tab)" wm
+(dif ``rv = m[1]``)/(dif ``rv = m[2]``) 
+endsnippet
+
+snippet ddt "d/dt" wAm
+(dif)/(dif t) 
+endsnippet
+
+snippet oinf "integral 0 to inf" wAm
+integral_0^infinity $1 dd $2$0
+endsnippet
+
+snippet infi "integral -inf to inf" wAm
+integral_(-infinity)^infinity $1 dd $2$0
+endsnippet
+
+snippet dint "definite integral" wAm
+integral_($1)^($2) $3 dd $4$0
+endsnippet
+
+snippet oint "contour integral" wAm
+integral.cont 
+endsnippet
+
+priority 2
+snippet iiint "triple integral" wAm
+integral.triple 
+endsnippet
+
+priority 1
+snippet iint "double integral" wAm
+integral.double 
+endsnippet
+
+snippet int "indefinite integral" wAm
+integral $1 dd $2$0
+endsnippet
+
+# ============================================================
+# 6. 物理 / 量子力学、矩阵、括号与动态展开
+# ============================================================
+
+snippet kbt "k_B T" wAm
+k_B T
+endsnippet
+
+snippet hba "hbar" wAm
+planck.reduce
+endsnippet
+
+snippet dag "dagger" iAm
+^dagger
+endsnippet
+
+snippet o+ "oplus" iAm
+plus.circle 
+endsnippet
+
+snippet ox "otimes" wAm
+times.circle 
+endsnippet
+
+snippet bra "bra" wAm
+lr(⟨ $1 |)$0
+endsnippet
+
+snippet ket "ket" wAm
+lr(| $1 ⟩)$0
+endsnippet
+
+snippet brk "braket" wAm
+lr(⟨ $1 | $2 ⟩)$0
+endsnippet
+
+snippet outp "outer product" wAm
+lr(| $1 ⟩) lr(⟨ $1 |)$0
+endsnippet
+
+snippet pmat "pmatrix" wAm
+mat(delim: ``rv = Q``(``rv = Q``, $1)$0
+endsnippet
+
+snippet bmat "bmatrix" wAm
+mat(delim: ``rv = Q``[``rv = Q``, $1)$0
+endsnippet
+
+snippet Bmat "Bmatrix" wAm
+mat(delim: ``rv = Q``{``rv = Q``, $1)$0
+endsnippet
+
+snippet vmat "vmatrix (det)" wAm
+mat(delim: ``rv = Q``|``rv = Q``, $1)$0
+endsnippet
+
+snippet Vmat "Vmatrix" wAm
+mat(delim: ``rv = Q``||``rv = Q``, $1)$0
+endsnippet
+
+snippet case "piecewise cases" wAm
+cases(
+  $1 & quad ``rv = Q``若``rv = Q`` space $2,
+  $3 & quad ``rv = Q``否则``rv = Q``
+)$0
+endsnippet
+
+snippet avg "angle brackets" wAm
+lr(⟨ $1 ⟩)$0
+endsnippet
+
+snippet norm "norm" wAm
+norm(${1:${VISUAL}})$0
+endsnippet
+
+snippet mod "abs" wAm
+abs(${1:${VISUAL}})$0
+endsnippet
+
+snippet lr( "left right ()" iAm
+lr(( $1 ))$0
+endsnippet
+
+snippet lr[ "left right []" iAm
+lr([ $1 ])$0
+endsnippet
+
+snippet lr{ "left right {}" iAm
+lr({ $1 })$0
+endsnippet
+
+snippet lr| "left right ||" iAm
+lr(| $1 |)$0
+endsnippet
+
+snippet lra "left right <>" iAm
+lr(⟨ $1 ⟩)$0
+endsnippet
+
+snippet tayl "Taylor expansion" wAm
+f(x + h) = f(x) + f'(x) h + f''(x) (h^2)/(2!) + dots.c$0
+endsnippet
+
+snippet `iden(\d)` "N x N identity matrix" iAm
+``rv = genIdentityMatrix(m[1])``$0
+endsnippet

@@ -1,0 +1,20 @@
+{
+  "tinymist.formatterMode": "typstyle",
+  "tinymist.exportPdf": "never",
+  "tinymist.preview.refresh": "onType",
+  "tinymist.preview.cursorIndicator": true,
+  "tinymist.compileStatus": "enable",
+  "[typst]": {
+    "editor.defaultFormatter": "myriad-dreamin.tinymist",
+    "editor.formatOnSave": true,
+    "editor.wordWrap": "on",
+    "editor.tabSize": 2,
+    "editor.quickSuggestions": {
+      "other": "on",
+      "comments": "off",
+      "strings": "off"
+    },
+    "editor.snippetSuggestions": "top",
+    "editor.unicodeHighlight.ambiguousCharacters": false
+  }
+}

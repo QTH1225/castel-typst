@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg
+   width="140mm"
+   height="80mm"
+   viewBox="0 0 140 80"
+   version="1.1"
+   id="castel-typst-figure"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd">
+  <sodipodi:namedview
+     id="namedview1"
+     pagecolor="#ffffff"
+     bordercolor="#cbd5e1"
+     borderopacity="1.0"
+     inkscape:document-units="mm"
+     showgrid="true"
+     inkscape:zoom="2.5"
+     inkscape:cx="265"
+     inkscape:cy="150"
+     inkscape:window-maximized="1">
+    <inkscape:grid
+       type="xygrid"
+       id="grid1"
+       units="mm"
+       spacingx="5"
+       spacingy="5" />
+  </sodipodi:namedview>
+  <defs id="defs1">
+    <marker
+       id="arrow-end"
+       viewBox="0 0 10 10"
+       refX="8"
+       refY="5"
+       markerWidth="5"
+       markerHeight="5"
+       orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#1e293b" />
+    </marker>
+  </defs>
+  <g inkscape:label="Drawing" inkscape:groupmode="layer" id="layer1" style="font-family:'New Computer Modern','Noto Serif CJK SC','SimSun',serif;font-size:3.5px">
+    <!-- 可自由编辑或删除的参考坐标轴；在 Inkscape 中按 Ctrl+S 保存后 Typst 预览自动刷新 -->
+    <path
+       style="fill:none;stroke:#334155;stroke-width:0.45;stroke-linecap:round;marker-end:url(#arrow-end)"
+       d="M 12,68 H 128"
+       id="axis-x" />
+    <path
+       style="fill:none;stroke:#334155;stroke-width:0.45;stroke-linecap:round;marker-end:url(#arrow-end)"
+       d="M 18,74 V 10"
+       id="axis-y" />
+  </g>
+</svg>

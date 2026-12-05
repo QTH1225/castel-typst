@@ -1,0 +1,32 @@
+# Compiled outputs
+*.pdf
+!docs/**/*.pdf
+test/output/
+test/tmp_*/
+
+# Typst / Tinymist cache
+.tinymist/
+*.typst-cache
+
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.venv/
+venv/
+
+# OS & Editor clutter
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*.swo
+*~
+.idea/
+.vscode/*.local.json
+
+# Personal courses, local machine guides & playground scratch figures
+courses/
+LOCAL_GUIDE.md
+test/figures/

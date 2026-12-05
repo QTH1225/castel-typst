@@ -1,0 +1,138 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "castel-typst: 剪贴板截图存图并复制 #incfig",
+      "type": "shell",
+      "command": "python",
+      "args": [
+        "${workspaceFolder}/scripts/fig_helper.py",
+        "paste",
+        "--source-file",
+        "${file}",
+        "--copy-snippet"
+      ],
+      "presentation": {
+        "reveal": "silent",
+        "panel": "shared",
+        "close": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "castel-typst: 新建 SVG 矢量图并唤起 Inkscape",
+      "type": "shell",
+      "command": "python",
+      "args": [
+        "${workspaceFolder}/scripts/fig_helper.py",
+        "create",
+        "${input:figName}",
+        "--source-file",
+        "${file}",
+        "--open",
+        "--copy-snippet"
+      ],
+      "presentation": {
+        "reveal": "silent",
+        "panel": "shared",
+        "close": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "castel-typst: 在 Inkscape 中编辑已有矢量图",
+      "type": "shell",
+      "command": "python",
+      "args": [
+        "${workspaceFolder}/scripts/fig_helper.py",
+        "edit",
+        "${input:editFigName}",
+        "--source-file",
+        "${file}",
+        "--latest"
+      ],
+      "presentation": {
+        "reveal": "silent",
+        "panel": "shared",
+        "close": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "castel-typst: 自动裁去最近 SVG 的空白边距",
+      "type": "shell",
+      "command": "python",
+      "args": [
+        "${workspaceFolder}/scripts/fig_helper.py",
+        "crop",
+        "--source-file",
+        "${file}"
+      ],
+      "presentation": {
+        "reveal": "silent",
+        "panel": "shared",
+        "close": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "castel-typst: 预热后台常驻 Inkscape（秒开画布）",
+      "type": "shell",
+      "command": "python",
+      "args": [
+        "${workspaceFolder}/scripts/fig_helper.py",
+        "daemon",
+        "start"
+      ],
+      "presentation": {
+        "reveal": "silent",
+        "panel": "shared",
+        "close": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "castel-typst: 关闭后台常驻 Inkscape（释放内存）",
+      "type": "shell",
+      "command": "python",
+      "args": [
+        "${workspaceFolder}/scripts/fig_helper.py",
+        "daemon",
+        "stop"
+      ],
+      "presentation": {
+        "reveal": "silent",
+        "panel": "shared",
+        "close": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "castel-typst: 运行全部自动化测试",
+      "type": "shell",
+      "command": "python",
+      "args": [
+        "${workspaceFolder}/test/test_workflow.py"
+      ],
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared"
+      },
+      "problemMatcher": []
+    }
+  ],
+  "inputs": [
+    {
+      "id": "figName",
+      "type": "promptString",
+      "description": "输入新矢量图英文短名（如 cauchy-seq，留空按时间戳命名）",
+      "default": ""
+    },
+    {
+      "id": "editFigName",
+      "type": "promptString",
+      "description": "输入要二次编辑的 SVG 名称（直接回车默认打开最近修改的一张）",
+      "default": ""
+    }
+  ]
+}

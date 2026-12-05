@@ -1,0 +1,93 @@
+[
+  {
+    "key": "tab",
+    "command": "castelSmartIme.smartTab",
+    "when": "editorTextFocus && editorLangId == typst && !suggestWidgetVisible && !hasNextTabstop"
+  },
+  {
+    "key": "ctrl+m",
+    "command": "castelSmartIme.smartMath",
+    "when": "editorTextFocus && editorLangId == typst"
+  },
+  {
+    "key": "ctrl+shift+m",
+    "command": "castelSmartIme.displayMath",
+    "when": "editorTextFocus && editorLangId == typst"
+  },
+  {
+    "key": "alt+p",
+    "command": "typst-preview.preview",
+    "when": "editorTextFocus && editorLangId == typst"
+  },
+  {
+    "key": "alt+m",
+    "command": "tinymist.pinMainToCurrent",
+    "when": "editorTextFocus && editorLangId == typst"
+  },
+  {
+    "key": "ctrl+alt+p",
+    "command": "typst-preview.preview",
+    "when": "editorTextFocus && editorLangId == typst"
+  },
+  {
+    "key": "ctrl+alt+b",
+    "command": "typst-preview.browser",
+    "when": "editorTextFocus && editorLangId == typst"
+  },
+  {
+    "key": "ctrl+alt+m",
+    "command": "tinymist.pinMainToCurrent",
+    "when": "editorTextFocus && editorLangId == typst"
+  },
+  {
+    "key": "ctrl+alt+s",
+    "command": "typst-preview.sync",
+    "when": "editorTextFocus && editorLangId == typst"
+  },
+  {
+    "key": "ctrl+alt+e",
+    "command": "tinymist.exportCurrentPdf",
+    "when": "editorTextFocus && editorLangId == typst"
+  },
+  {
+    "key": "alt+d",
+    "command": "castelSmartIme.createFigure",
+    "when": "editorTextFocus && editorLangId == typst"
+  },
+  {
+    "key": "alt+i",
+    "command": "castelSmartIme.pasteFigure",
+    "when": "editorTextFocus && editorLangId == typst"
+  },
+  {
+    "key": "alt+u",
+    "command": "castelSmartIme.editFigure",
+    "when": "editorTextFocus && editorLangId == typst"
+  },
+  {
+    "key": "alt+r",
+    "command": "castelSmartIme.reviewItems",
+    "when": "editorTextFocus && editorLangId == typst"
+  },
+  {
+    "key": "ctrl+alt+v",
+    "command": "castelSmartIme.pasteFigure",
+    "when": "editorTextFocus && editorLangId == typst"
+  },
+  {
+    "key": "ctrl+alt+f",
+    "command": "castelSmartIme.createFigure",
+    "when": "editorTextFocus && editorLangId == typst"
+  },
+  {
+    "key": "ctrl+alt+g",
+    "command": "castelSmartIme.editFigure",
+    "when": "editorTextFocus && editorLangId == typst"
+  },
+  {
+    "key": "ctrl+alt+c",
+    "command": "workbench.action.tasks.runTask",
+    "args": "castel-typst: 自动裁去最近 SVG 的空白边距",
+    "when": "editorTextFocus && editorLangId == typst"
+  }
+]

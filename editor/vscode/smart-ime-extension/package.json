@@ -1,0 +1,106 @@
+{
+  "name": "typst-smart-ime",
+  "displayName": "Castel Typst Workflow & Smart IME",
+  "description": "面向中文用户的 Typst 数学课堂速记与课后复盘原生扩展：Typst 三模态（正文/数学/代码）智能输入法防抖切换、智能 Ctrl+m、Obsidian 风格 Smart Tab Tabout、Alt+D/I/U 极速画图插图、Alt+R 课后待补一键跳转。",
+  "version": "0.5.0",
+  "publisher": "castel-typst",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.80.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "activationEvents": [
+    "onLanguage:typst",
+    "onLanguage:markdown",
+    "onLanguage:latex"
+  ],
+  "main": "./extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "castelSmartIme.toggle",
+        "title": "Castel Typst: 开关数学/代码区自动英文输入法"
+      },
+      {
+        "command": "castelSmartIme.smartMath",
+        "title": "Castel Typst: 智能插入行内/行间公式 (Ctrl+m)"
+      },
+      {
+        "command": "castelSmartIme.displayMath",
+        "title": "Castel Typst: 插入行间独立公式块 (Ctrl+Shift+m)"
+      },
+      {
+        "command": "castelSmartIme.createFigure",
+        "title": "Castel Typst: 新建 Inkscape 矢量图 (Alt+D)"
+      },
+      {
+        "command": "castelSmartIme.pasteFigure",
+        "title": "Castel Typst: 一键插入 PixPin/剪贴板截图 (Alt+I)"
+      },
+      {
+        "command": "castelSmartIme.editFigure",
+        "title": "Castel Typst: 在 Inkscape 中编辑已有矢量图 (Alt+U)"
+      },
+      {
+        "command": "castelSmartIme.smartTab",
+        "title": "Castel Typst: 智能 Tab 跳出公式/括号/选中图题 (Tabout)"
+      },
+      {
+        "command": "castelSmartIme.reviewItems",
+        "title": "Castel Typst: 课后待补清单快速跳转 (Alt+R)"
+      }
+    ],
+    "configuration": {
+      "title": "Castel Typst Workflow & Smart IME",
+      "properties": {
+        "castelSmartIme.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "是否在 Typst 数学/代码区自动切换英文输入法。"
+        },
+        "castelSmartIme.languages": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "typst"
+          ],
+          "description": "启用智能输入法切换的语言 ID 列表（可添加 markdown、latex）。"
+        },
+        "castelSmartIme.switchInCode": {
+          "type": "boolean",
+          "default": true,
+          "description": "是否在 Typst 代码区（#函数参数、#let/#import、<标签>、@引用）也自动切换为英文（字符串与 [...] 内容块内自动保持中文）。"
+        },
+        "castelSmartIme.restoreChineseOnLeave": {
+          "type": "boolean",
+          "default": true,
+          "description": "离开数学/代码区回到中文正文时，若进入前为中文状态则自动切回中文。"
+        },
+        "castelSmartIme.cursorSwitchDebounceMs": {
+          "type": "number",
+          "default": 120,
+          "description": "仅移动光标（未输入字符）跨过公式/代码区时的防抖毫秒数，防止方向键扫过公式时误闪切输入法。"
+        },
+        "castelSmartIme.highlightMathZone": {
+          "type": "boolean",
+          "default": true,
+          "description": "光标位于当前 $...$ 数学区时显示极淡边框提示（不修改用户配色设置）。"
+        },
+        "castelSmartIme.pythonPath": {
+          "type": "string",
+          "default": "python",
+          "description": "Python 可执行文件路径。"
+        },
+        "castelSmartIme.repoRoot": {
+          "type": "string",
+          "default": "",
+          "description": "可选：castel-typst 仓库路径（留空时自动从工作区与当前文件向上查找 scripts/fig_helper.py）。"
+        }
+      }
+    }
+  }
+}
