@@ -117,10 +117,12 @@ def cmd_new_lec(args: argparse.Namespace) -> int:
     lec_dir = course_dir / "lectures"
     lec_dir.mkdir(parents=True, exist_ok=True)
     existing = list_lecture_files(course_dir)
-    next_num = 1
-    if existing:
-        last_num, _ = _lecture_sort_key(existing[-1])
-        next_num = last_num + 1
+    nums = []
+    for lec in existing:
+        m = re.fullmatch(r"lec_(\d+)", lec.stem)
+        if m:
+            nums.append(int(m.group(1)))
+    next_num = max(nums, default=0) + 1
 
     lec_file = lec_dir / f"lec_{next_num:02d}.typ"
     date_str = args.date or dt.date.today().isoformat()
